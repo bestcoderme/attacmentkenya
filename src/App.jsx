@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
 import { getFunctions, httpsCallable } from 'firebase/functions'
-import { ArrowRight, BriefcaseBusiness, GraduationCap, ShieldCheck, Users } from 'lucide-react'
+import { ArrowRight, BriefcaseBusiness, GraduationCap, ShieldCheck, Users, UserRound, Phone, CheckCircle2 } from 'lucide-react'
 import { app, auth, googleProvider } from './lib/firebase'
 import { supabase } from './lib/supabase'
 
@@ -19,7 +19,9 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [hasAccess, setHasAccess] = useState(false)
   const [checkingAccess, setCheckingAccess] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [connection, setConnection] = useState('Checking connection…')
   const [error, setError] = useState('')
@@ -35,7 +37,16 @@ export default function App() {
       setCheckingAccess(true)
       try {
         const token = await nextUser.getIdTokenResult()
-        setHasAccess(token.claims.attachment_kenya_access === true)
+        const allowed = token.claims.attachment_kenya_access === true
+        setHasAccess(allowed)
+        if (allowed) {
+          const { data } = await supabase.from('student_accounts')
+            .select('full_name, phone').eq('firebase_uid', nextUser.uid).maybeSingle()
+          if (data) {
+            setFullName(data.full_name || nextUser.displayName || '')
+            setPhone(data.phone || '')
+          }
+        }
       } catch {
         setHasAccess(false)
       } finally {
@@ -50,7 +61,7 @@ export default function App() {
     supabase.from('organizations').select('id', { head: true, count: 'exact' })
       .then(({ error: queryError }) => {
         if (!active) return
-        setConnection(queryError ? 'Database ready; registration required' : 'Database connected')
+        setConnection(queryError ? 'Services configured' : 'Services connected')
       })
     return () => { active = false }
   }, [])
@@ -64,42 +75,39 @@ export default function App() {
     }
   }
 
-  async function register() {
+  async function saveStudentAccount() {
     if (!user) return
+    if (fullName.trim().length < 2) {
+      setError('Please enter your full name.')
+      return
+    }
+    if (!/^\\+?[0-9\\s()-]{9,16}$/.test(phone.trim())) {
+      setError('Enter a valid phone number, including your country code where possible.')
+      return
+    }
     setError('')
     setMessage('')
+    setSaving(true)
     try {
-      await activateAccount({ fullName, acceptedTerms })
-      await user.getIdToken(true)
-      setHasAccess(true)
-
-      const { error: insertError } = await supabase.from('student_accounts').upsert({
+      if (!hasAccess) {
+        await activateAccount({ fullName: fullName.trim(), acceptedTerms })
+        await user.getIdToken(true)
+      }
+      const { error: saveError } = await supabase.from('student_accounts').upsert({
         firebase_uid: user.uid,
         email: user.email,
         full_name: fullName.trim(),
+        phone: phone.trim(),
         profile_photo_url: user.photoURL,
       }, { onConflict: 'firebase_uid' })
-
-      if (insertError) throw insertError
-      setMessage('Your Attachment Kenya account is registered and ready.')
+      if (saveError) throw saveError
+      setHasAccess(true)
+      setMessage(hasAccess ? 'Your student account details have been updated.' : 'Your Attachment Kenya account is registered. Next, link your institution.')
     } catch (err) {
-      setError(err.message || 'Registration could not be completed. Please try again.')
-      setHasAccess(false)
+      setError(err.message || 'Your account could not be saved. Please try again.')
+    } finally {
+      setSaving(false)
     }
-  }
-
-  async function updateProfile() {
-    if (!user || !hasAccess) return
-    setError('')
-    setMessage('')
-    const { error: updateError } = await supabase.from('student_accounts').upsert({
-      firebase_uid: user.uid,
-      email: user.email,
-      full_name: fullName.trim() || user.displayName,
-      profile_photo_url: user.photoURL,
-    }, { onConflict: 'firebase_uid' })
-    if (updateError) setError(updateError.message)
-    else setMessage('Your student profile has been updated.')
   }
 
   return (
@@ -115,20 +123,27 @@ export default function App() {
           <p>One trusted platform connecting students, universities, employers and insurance providers — from the first application to the final assessment.</p>
           <div className="hero-actions">
             {!loading && !user && <button className="primary" onClick={signIn}>Continue with Google <ArrowRight size={18} /></button>}
-            {user && checkingAccess && <span className="signed-in">Checking Attachment Kenya access…</span>}
-            {user && !checkingAccess && !hasAccess && (
+            {user && checkingAccess && <span className="signed-in">Checking your secure account…</span>}
+            {user && !checkingAccess && (
               <div className="registration-panel">
-                <p className="signed-in">Signed in as {user.email}. Complete registration to activate your Attachment Kenya account.</p>
+                <div className="registration-heading">
+                  <div className="registration-avatar">{user.photoURL ? <img src={user.photoURL} alt="" /> : <UserRound size={20} />}</div>
+                  <div><span className="eyebrow">{hasAccess ? 'STUDENT ACCOUNT' : 'STEP 1 · CREATE YOUR ACCOUNT'}</span><strong>{user.email}</strong></div>
+                </div>
+                <p className="form-description">{hasAccess ? 'Keep your contact details up to date.' : 'Your Google sign-in is ready. Add your details to create your permanent Attachment Kenya account.'}</p>
                 <label htmlFor="full-name">Full name</label>
-                <input id="full-name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Enter your full name" />
-                <label className="terms-row"><input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} /> I agree to the Attachment Kenya terms and privacy notice.</label>
-                <button className="primary" onClick={register} disabled={fullName.trim().length < 2 || !acceptedTerms}>Register for Attachment Kenya <ArrowRight size={18} /></button>
+                <input id="full-name" autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Enter your full name" />
+                <label htmlFor="phone-number">Phone number</label>
+                <input id="phone-number" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+254 7XX XXX XXX" />
+                {!hasAccess && <label className="terms-row"><input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} /> <span>I agree to the Attachment Kenya terms and privacy notice.</span></label>}
+                <button className="primary form-submit" onClick={saveStudentAccount} disabled={saving || fullName.trim().length < 2 || !phone.trim() || (!hasAccess && !acceptedTerms)}>
+                  {saving ? 'Saving your account…' : hasAccess ? 'Save profile details' : 'Create student account'} <ArrowRight size={17} />
+                </button>
+                {hasAccess && <div className="account-next-step"><CheckCircle2 size={16} /><span>Account active. Institution linking is the next step.</span></div>}
+                <button className="text-button" onClick={() => signOut(auth)}>Sign out</button>
               </div>
             )}
-            {user && hasAccess && <button className="primary" onClick={updateProfile}>Create / update student profile <ArrowRight size={18} /></button>}
-            {user && <button className="secondary" onClick={() => signOut(auth)}>Sign out</button>}
           </div>
-          {user && <p className="signed-in">Signed in as {user.email}</p>}
           {message && <p className="success">{message}</p>}
           {error && <p className="error">{error}</p>}
           <small>One permanent account can link verified memberships from multiple institutions. Signing in alone does not grant Attachment Kenya access.</small>
