@@ -183,7 +183,7 @@ export default function App() {
   return (
     <main>
       <nav className="nav">
-        <a className="brand" href="#"><span className="brand-mark">AK</span><span>ATTACHMENT <b>KENYA</b></span></a>
+        <a className="brand" href="#" aria-label="Attachment Kenya by Enemind"><img className="brand-logo" src="/enemind-logo.webp" alt="Enemind" /><span className="brand-divider" /><span className="brand-product">ATTACHMENT <b>KENYA</b><small>by Enemind</small></span></a>
         <div className="nav-right"><span className="status-dot" />{connection}</div>
       </nav>
       <section className="hero">
@@ -191,6 +191,9 @@ export default function App() {
           <span className="eyebrow">THE NATIONAL STUDENT ATTACHMENT PLATFORM</span>
           <h1>Turn your studies into <em>real-world experience.</em></h1>
           <p>One trusted platform connecting students, universities, employers and insurance providers — from the first application to the final assessment.</p>
+
+        </div>
+        <div className="hero-auth">
           <div className="hero-actions">
 
             {!loading && !user && (
@@ -263,10 +266,6 @@ export default function App() {
           {error && <p className="error">{error}</p>}
           <small>One permanent account can link verified memberships from multiple institutions. Signing in alone does not grant Attachment Kenya access.</small>
         </div>
-        <div className="hero-art" aria-label="Illustration of a student moving from education to professional experience">
-          <div className="orbit orbit-one" /><div className="orbit orbit-two" />
-          <div className="art-card"><div className="art-icon"><GraduationCap size={34} /></div><b>Learn</b><span>Build your skills</span><div className="art-line" /><div className="art-icon green"><BriefcaseBusiness size={32} /></div><b>Experience</b><span>Work with industry</span><div className="art-line" /><div className="art-icon gold"><ShieldCheck size={30} /></div><b>Get assessed</b><span>Complete your journey</span></div>
-          <div className="floating-tag">STUDENT → PROFESSIONAL</div>
         </div>
       </section>
       <section className="pillars">
