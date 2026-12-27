@@ -12,7 +12,7 @@ initializeApp();
  * Auth onCreate trigger: the Firebase project is shared with other apps.
  */
 exports.activateAttachmentKenyaAccount = onCall(
-  { region: "europe-west1" },
+  { region: "europe-west1", cors: ["https://attacmentkenya.vercel.app", "https://attacmentkenya-git-main-enemind.vercel.app"] },
   async (request) => {
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Sign in before registering.");
