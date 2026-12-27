@@ -14,7 +14,28 @@ const pillars = [
 
 const activateAccount = httpsCallable(getFunctions(app, 'europe-west1'), 'activateAttachmentKenyaAccount')
 
-export default function App() {
+export default function normalizePhoneNumber(value) {
+  const input = String(value || '').trim()
+  if (!input) return null
+
+  let compact = input.replace(/[\\s().-]/g, '')
+  if (!/^\\+?\\d+$/.test(compact)) return null
+
+  // Convert Kenyan local numbers to international E.164 format.
+  if (/^0[17]\\d{8}$/.test(compact)) compact = '+254' + compact.slice(1)
+  else if (/^254[17]\\d{8}$/.test(compact)) compact = '+' + compact
+  else if (/^\\+254[17]\\d{8}$/.test(compact)) {
+    // Already in international format.
+  } else if (!compact.startsWith('+')) {
+    return null
+  }
+
+  const digits = compact.replace(/\\D/g, '')
+  if (digits.length < 10 || digits.length > 15) return null
+  return '+' + digits
+}
+
+function App() {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [hasAccess, setHasAccess] = useState(false)
@@ -287,8 +308,9 @@ export default function App() {
       setError('Please enter your full name.')
       return
     }
-    if (!/^\\+?[0-9\\s()-]{9,16}$/.test(phone.trim())) {
-      setError('Enter a valid phone number, including your country code where possible.')
+    const normalizedPhone = normalizePhoneNumber(phone)
+    if (!normalizedPhone) {
+      setError('Enter a valid phone number. Kenyan numbers can start with 07, 01, or +254.')
       return
     }
     setError('')
@@ -307,7 +329,7 @@ export default function App() {
         firebase_uid: user.uid,
         email: user.email,
         full_name: fullName.trim(),
-        phone: phone.trim(),
+        phone: normalizedPhone,
         profile_photo_url: user.photoURL,
       }, { onConflict: 'firebase_uid' }).select('id').single()
       if (saveError) throw saveError
