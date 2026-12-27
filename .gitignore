@@ -3,3 +3,18 @@ dist
 .env
 .env.local
 .DS_Store
+# Firebase local tooling
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Dependencies in Cloud Functions
+functions/node_modules/
+functions/package-lock.json
+
+# Local environment and credentials
+.env.*
+!.env.example
+service-account*.json
+*-adminsdk-*.json
