@@ -294,3 +294,9 @@ footer{padding:22px max(24px,calc((100vw - 1160px)/2));min-height:76px}
  .staff-request-top h3{font-size:16px}
 }
 @media(max-width:380px){.staff-academic-grid{grid-template-columns:1fr}.staff-metrics strong{font-size:23px}}
+
+
+/* Chuka Main Campus academic selection */
+.campus-fixed-note{padding:11px 12px;border:1px solid #dcebe4;border-radius:7px;background:#f1f7f3;color:#45685a;font-size:11px;line-height:1.6}
+.campus-fixed-note b{color:#183e35}
+.institution-link-panel select:disabled{background:#f3f6f7;color:#91a0a9;cursor:not-allowed}
