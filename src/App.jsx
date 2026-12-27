@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
+import { getFunctions, httpsCallable } from 'firebase/functions'
 import { ArrowRight, BriefcaseBusiness, GraduationCap, ShieldCheck, Users } from 'lucide-react'
-import { auth, googleProvider } from './lib/firebase'
+import { app, auth, googleProvider } from './lib/firebase'
 import { supabase } from './lib/supabase'
 
 const pillars = [
@@ -11,14 +12,36 @@ const pillars = [
   { icon: ShieldCheck, title: 'For insurers', text: 'Support policy verification and coverage status checks through trusted integrations.' },
 ]
 
+const activateAccount = httpsCallable(getFunctions(app, 'europe-west1'), 'activateAttachmentKenyaAccount')
+
 export default function App() {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [hasAccess, setHasAccess] = useState(false)
+  const [checkingAccess, setCheckingAccess] = useState(false)
+  const [fullName, setFullName] = useState('')
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [connection, setConnection] = useState('Checking connection…')
   const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
 
-  useEffect(() => onAuthStateChanged(auth, (nextUser) => {
+  useEffect(() => onAuthStateChanged(auth, async (nextUser) => {
     setUser(nextUser)
+    setHasAccess(false)
+    setError('')
+    setMessage('')
+    if (nextUser) {
+      setFullName(nextUser.displayName || '')
+      setCheckingAccess(true)
+      try {
+        const token = await nextUser.getIdTokenResult()
+        setHasAccess(token.claims.attachment_kenya_access === true)
+      } catch {
+        setHasAccess(false)
+      } finally {
+        setCheckingAccess(false)
+      }
+    }
     setLoading(false)
   }), [])
 
@@ -27,7 +50,7 @@ export default function App() {
     supabase.from('organizations').select('id', { head: true, count: 'exact' })
       .then(({ error: queryError }) => {
         if (!active) return
-        setConnection(queryError ? 'Database configured; sign-in integration pending' : 'Database connected')
+        setConnection(queryError ? 'Database ready; registration required' : 'Database connected')
       })
     return () => { active = false }
   }, [])
@@ -41,16 +64,42 @@ export default function App() {
     }
   }
 
-  async function createStudentProfile() {
+  async function register() {
     if (!user) return
     setError('')
-    const { error: insertError } = await supabase.from('student_accounts').upsert({
+    setMessage('')
+    try {
+      await activateAccount({ fullName, acceptedTerms })
+      await user.getIdToken(true)
+      setHasAccess(true)
+
+      const { error: insertError } = await supabase.from('student_accounts').upsert({
+        firebase_uid: user.uid,
+        email: user.email,
+        full_name: fullName.trim(),
+        profile_photo_url: user.photoURL,
+      }, { onConflict: 'firebase_uid' })
+
+      if (insertError) throw insertError
+      setMessage('Your Attachment Kenya account is registered and ready.')
+    } catch (err) {
+      setError(err.message || 'Registration could not be completed. Please try again.')
+      setHasAccess(false)
+    }
+  }
+
+  async function updateProfile() {
+    if (!user || !hasAccess) return
+    setError('')
+    setMessage('')
+    const { error: updateError } = await supabase.from('student_accounts').upsert({
       firebase_uid: user.uid,
       email: user.email,
-      full_name: user.displayName,
+      full_name: fullName.trim() || user.displayName,
       profile_photo_url: user.photoURL,
     }, { onConflict: 'firebase_uid' })
-    if (insertError) setError(insertError.message)
+    if (updateError) setError(updateError.message)
+    else setMessage('Your student profile has been updated.')
   }
 
   return (
@@ -66,12 +115,23 @@ export default function App() {
           <p>One trusted platform connecting students, universities, employers and insurance providers — from the first application to the final assessment.</p>
           <div className="hero-actions">
             {!loading && !user && <button className="primary" onClick={signIn}>Continue with Google <ArrowRight size={18} /></button>}
-            {user && <button className="primary" onClick={createStudentProfile}>Create / update student profile <ArrowRight size={18} /></button>}
+            {user && checkingAccess && <span className="signed-in">Checking Attachment Kenya access…</span>}
+            {user && !checkingAccess && !hasAccess && (
+              <div className="registration-panel">
+                <p className="signed-in">Signed in as {user.email}. Complete registration to activate your Attachment Kenya account.</p>
+                <label htmlFor="full-name">Full name</label>
+                <input id="full-name" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Enter your full name" />
+                <label className="terms-row"><input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} /> I agree to the Attachment Kenya terms and privacy notice.</label>
+                <button className="primary" onClick={register} disabled={fullName.trim().length < 2 || !acceptedTerms}>Register for Attachment Kenya <ArrowRight size={18} /></button>
+              </div>
+            )}
+            {user && hasAccess && <button className="primary" onClick={updateProfile}>Create / update student profile <ArrowRight size={18} /></button>}
             {user && <button className="secondary" onClick={() => signOut(auth)}>Sign out</button>}
           </div>
           {user && <p className="signed-in">Signed in as {user.email}</p>}
+          {message && <p className="success">{message}</p>}
           {error && <p className="error">{error}</p>}
-          <small>Students can create one permanent account and link verified memberships from multiple institutions.</small>
+          <small>One permanent account can link verified memberships from multiple institutions. Signing in alone does not grant Attachment Kenya access.</small>
         </div>
         <div className="hero-art" aria-label="Illustration of a student moving from education to professional experience">
           <div className="orbit orbit-one" /><div className="orbit orbit-two" />
