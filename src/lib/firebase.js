@@ -14,6 +14,6 @@ if (missing.length) {
   console.warn('Firebase configuration is incomplete. Add the missing VITE_FIREBASE_* values to .env.local.')
 }
 
-const app = initializeApp(firebaseConfig)
+export const app = initializeApp(firebaseConfig)
 export const auth = getAuth(app)
 export const googleProvider = new GoogleAuthProvider()
