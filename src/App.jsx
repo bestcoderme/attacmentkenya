@@ -39,6 +39,12 @@ export default function App() {
   const [programmeName, setProgrammeName] = useState('')
   const [yearOfStudy, setYearOfStudy] = useState('')
   const [semester, setSemester] = useState('')
+  const [staffAccess, setStaffAccess] = useState([])
+  const [staffRequests, setStaffRequests] = useState([])
+  const [staffInstitution, setStaffInstitution] = useState(null)
+  const [reviewNotes, setReviewNotes] = useState({})
+  const [reviewingId, setReviewingId] = useState('')
+  const [staffLoading, setStaffLoading] = useState(false)
   const [connection, setConnection] = useState('Checking connection…')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -61,15 +67,52 @@ export default function App() {
     if (!institutionId && directory?.length) setInstitutionId(directory[0].id)
   }
 
+  async function loadStaffWorkspace(uid) {
+    const { data: access, error: accessError } = await supabase
+      .from('institution_staff_access')
+      .select('id, institution_id, staff_name, staff_email, staff_role, organizations:institution_id(id, display_name, legal_name)')
+      .eq('firebase_uid', uid)
+      .eq('is_active', true)
+    if (accessError) throw accessError
+    setStaffAccess(access || [])
+    if (!access?.length) return
+    const chosen = access[0]
+    setStaffInstitution(chosen)
+    const { data: requests, error: requestsError } = await supabase
+      .from('institution_link_requests')
+      .select('id, student_id, institution_id, admission_number, submitted_details, status, created_at, reviewed_at, review_note')
+      .eq('institution_id', chosen.institution_id)
+      .order('created_at', { ascending: false })
+    if (requestsError) throw requestsError
+    const studentIds = [...new Set((requests || []).map((item) => item.student_id))]
+    let accounts = []
+    if (studentIds.length) {
+      const { data, error: accountError } = await supabase
+        .from('student_accounts')
+        .select('id, full_name, email, phone')
+        .in('id', studentIds)
+      if (accountError) throw accountError
+      accounts = data || []
+    }
+    setStaffRequests((requests || []).map((item) => ({
+      ...item,
+      student: accounts.find((account) => account.id === item.student_id) || null,
+    })))
+  }
+
   useEffect(() => onAuthStateChanged(auth, async (nextUser) => {
     setUser(nextUser)
     setHasAccess(false)
+    setStaffAccess([])
+    setStaffRequests([])
+    setStaffInstitution(null)
     setError('')
     setMessage('')
     if (nextUser) {
       setFullName(nextUser.displayName || '')
       setCheckingAccess(true)
       try {
+        await loadStaffWorkspace(nextUser.uid)
         const token = await nextUser.getIdTokenResult()
         const allowed = token.claims.attachment_kenya_access === true
         setHasAccess(allowed)
@@ -172,6 +215,32 @@ export default function App() {
     }
   }
 
+  async function reviewRequest(requestId, decision) {
+    const note = (reviewNotes[requestId] || '').trim()
+    if (decision === 'rejected' && note.length < 3) {
+      setError('Please enter a reason before rejecting this request.')
+      return
+    }
+    setError('')
+    setMessage('')
+    setReviewingId(requestId)
+    try {
+      const { data, error: reviewError } = await supabase.rpc('review_institution_link_request', {
+        p_request_id: requestId,
+        p_decision: decision,
+        p_review_note: note || null,
+      })
+      if (reviewError) throw reviewError
+      setMessage(decision === 'approved' ? 'Student membership verified successfully.' : 'Request rejected and the decision recorded.')
+      await loadStaffWorkspace(user.uid)
+      setReviewNotes((current) => ({ ...current, [requestId]: '' }))
+    } catch (err) {
+      setError(err.message || 'Could not process this verification decision.')
+    } finally {
+      setReviewingId('')
+    }
+  }
+
   async function submitInstitutionLinkRequest() {
     setError('')
     setMessage('')
@@ -248,6 +317,54 @@ export default function App() {
     } finally {
       setSaving(false)
     }
+  }
+
+  if (user && staffAccess.length > 0) {
+    const pendingCount = staffRequests.filter((request) => request.status === 'pending').length
+    return (
+      <main className="staff-shell">
+        <nav className="nav staff-nav">
+          <a className="brand" href="#" aria-label="Attachment Kenya by Enemind"><img className="brand-logo" src="/enemind-logo.webp?v=2" alt="Enemind" /><span className="brand-divider" /><span className="brand-product">ATTACHMENT <b>KENYA</b><small>Institution workspace</small></span></a>
+          <div className="nav-right"><span className="status-dot" />Secure staff access</div>
+        </nav>
+        <section className="staff-content">
+          <div className="staff-welcome">
+            <div><span className="eyebrow">INSTITUTION VERIFICATION PORTAL</span><h1>{staffInstitution?.organizations?.display_name || staffInstitution?.organizations?.legal_name || 'Institution workspace'}</h1><p>Review student membership requests and confirm academic details.</p></div>
+            <button className="text-button" onClick={() => signOut(auth)}>Sign out</button>
+          </div>
+          <div className="staff-metrics">
+            <div><strong>{staffRequests.length}</strong><span>Total requests</span></div>
+            <div><strong>{pendingCount}</strong><span>Awaiting review</span></div>
+            <div><strong>{staffRequests.filter((request) => request.status === 'approved').length}</strong><span>Approved</span></div>
+            <div><strong>{staffRequests.filter((request) => request.status === 'rejected').length}</strong><span>Rejected</span></div>
+          </div>
+          {message && <p className="success">{message}</p>}
+          {error && <p className="error">{error}</p>}
+          <div className="staff-list-heading"><div><h2>Student verification requests</h2><p>Only requests submitted to your institution are shown.</p></div><button className="secondary-button" onClick={() => loadStaffWorkspace(user.uid)}>Refresh list</button></div>
+          {staffLoading && <p>Loading requests…</p>}
+          {staffRequests.length === 0 ? <div className="staff-empty"><ShieldCheck size={30}/><h3>No requests yet</h3><p>New student requests will appear here when submitted.</p></div> : (
+            <div className="staff-request-list">
+              {staffRequests.map((request) => {
+                const details = request.submitted_details || {}
+                return <article className="staff-request-card" key={request.id}>
+                  <div className="staff-request-top"><div><span className="eyebrow">ADMISSION NO. {request.admission_number}</span><h3>{request.student?.full_name || 'Student account'}</h3><p>{request.student?.email || 'Email unavailable'} · {request.student?.phone || 'Phone unavailable'}</p></div><span className={`request-status status-${request.status}`}>{request.status}</span></div>
+                  <div className="staff-academic-grid">
+                    <div><small>Faculty / School</small><b>{details.faculty || 'Not provided'}</b></div>
+                    <div><small>Department</small><b>{details.department || 'Not provided'}</b></div>
+                    <div><small>Course / programme</small><b>{details.programme || 'Not provided'}</b></div>
+                    <div><small>Year of study</small><b>{details.year_of_study ? `Year ${details.year_of_study}` : 'Not provided'}</b></div>
+                    <div><small>Semester</small><b>{details.semester || 'Not provided'}</b></div>
+                    <div><small>Submitted</small><b>{new Date(request.created_at).toLocaleString()}</b></div>
+                  </div>
+                  {request.status === 'pending' ? <div className="staff-review-controls"><label htmlFor={`review-note-${request.id}`}>Review note (required when rejecting)</label><textarea id={`review-note-${request.id}`} value={reviewNotes[request.id] || ''} onChange={(event) => setReviewNotes((current) => ({ ...current, [request.id]: event.target.value }))} placeholder="Add a note or reason for rejection…" rows={2}/><div><button className="approve-button" disabled={!!reviewingId} onClick={() => reviewRequest(request.id,'approved')}>{reviewingId === request.id ? 'Processing…' : 'Approve student'}</button><button className="reject-button" disabled={!!reviewingId || (reviewNotes[request.id] || '').trim().length < 3} onClick={() => reviewRequest(request.id,'rejected')}>Reject request</button></div></div> : <div className="staff-reviewed-note">Reviewed {request.reviewed_at ? new Date(request.reviewed_at).toLocaleString() : ''}{request.review_note ? ` · ${request.review_note}` : ''}</div>}
+                </article>
+              })}
+            </div>
+          )}
+          <p className="staff-security-note"><ShieldCheck size={15}/> Decisions are permission-checked by the database and recorded in the audit log.</p>
+        </section>
+      </main>
+    )
   }
 
   return (
