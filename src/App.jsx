@@ -270,7 +270,6 @@ export default function App() {
           {error && <p className="error">{error}</p>}
           <small>One permanent account can link verified memberships from multiple institutions. Signing in alone does not grant Attachment Kenya access.</small>
         </div>
-        </div>
       </section>
       <section className="pillars">
         <div className="section-heading"><span className="eyebrow">ONE CONNECTED ECOSYSTEM</span><h2>Every stakeholder. One journey.</h2><p>Each organization gets its own secure workspace and only accesses the information it is authorized to see.</p></div>
