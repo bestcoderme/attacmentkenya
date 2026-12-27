@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { onAuthStateChanged, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth'
-import { getFunctions, httpsCallable } from 'firebase/functions'
 import { ArrowRight, BriefcaseBusiness, GraduationCap, ShieldCheck, Users, UserRound, Phone, CheckCircle2, Eye, EyeOff } from 'lucide-react'
 import { app, auth, googleProvider } from './lib/firebase'
 import { supabase } from './lib/supabase'
@@ -11,8 +10,6 @@ const pillars = [
   { icon: Users, title: 'For institutions', text: 'Verify students, approve placements, assign lecturers and monitor attachment outcomes.' },
   { icon: ShieldCheck, title: 'For insurers', text: 'Support policy verification and coverage status checks through trusted integrations.' },
 ]
-
-const activateAccount = httpsCallable(getFunctions(app, 'europe-west1'), 'activateAttachmentKenyaAccount')
 
 function normalizePhoneNumber(value) {
   const input = String(value || '').trim()
@@ -137,19 +134,16 @@ export default function App() {
       setCheckingAccess(true)
       try {
         await loadStaffWorkspace(nextUser.uid)
-        const token = await nextUser.getIdTokenResult()
-        const allowed = token.claims.attachment_kenya_access === true
+        const { data, error: accountError } = await supabase.from('student_accounts')
+          .select('id, full_name, phone').eq('firebase_uid', nextUser.uid).maybeSingle()
+        if (accountError) throw accountError
+        const allowed = Boolean(data)
         setHasAccess(allowed)
-        if (allowed) {
-          const { data, error: accountError } = await supabase.from('student_accounts')
-            .select('id, full_name, phone').eq('firebase_uid', nextUser.uid).maybeSingle()
-          if (accountError) throw accountError
-          if (data) {
-            setStudentAccountId(data.id)
-            setFullName(data.full_name || nextUser.displayName || '')
-            setPhone(data.phone || '')
-            await loadInstitutionData(data.id)
-          }
+        if (data) {
+          setStudentAccountId(data.id)
+          setFullName(data.full_name || nextUser.displayName || '')
+          setPhone(data.phone || '')
+          await loadInstitutionData(data.id)
         }
       } catch {
         setHasAccess(false)
@@ -321,20 +315,23 @@ export default function App() {
       if (usesPassword && !user.emailVerified) {
         throw new Error('Please verify your email address first. Open the verification link we sent to your inbox, then sign in again.')
       }
-      if (!hasAccess) {
-        await activateAccount({ fullName: fullName.trim(), acceptedTerms })
-        await user.getIdToken(true)
+      const firebaseIdToken = await user.getIdToken()
+      const { data: registration, error: registrationError } = await supabase.functions.invoke('attachment-kenya-register', {
+        body: {
+          fullName: fullName.trim(),
+          phone: normalizedPhone,
+          acceptedTerms,
+        },
+        headers: {
+          Authorization: `Bearer ${firebaseIdToken}`,
+        },
+      })
+      if (registrationError) throw registrationError
+      if (!registration?.studentAccountId) {
+        throw new Error('Registration was accepted but no student account was returned. Please try again.')
       }
-      const { data: savedAccount, error: saveError } = await supabase.from('student_accounts').upsert({
-        firebase_uid: user.uid,
-        email: user.email,
-        full_name: fullName.trim(),
-        phone: normalizedPhone,
-        profile_photo_url: user.photoURL,
-      }, { onConflict: 'firebase_uid' }).select('id').single()
-      if (saveError) throw saveError
-      setStudentAccountId(savedAccount.id)
-      await loadInstitutionData(savedAccount.id)
+      setStudentAccountId(registration.studentAccountId)
+      await loadInstitutionData(registration.studentAccountId)
       setHasAccess(true)
       setMessage(hasAccess ? 'Your student account details have been updated.' : 'Your Attachment Kenya account is registered. Next, link your institution.')
     } catch (err) {
