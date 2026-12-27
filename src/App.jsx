@@ -14,7 +14,7 @@ const pillars = [
 
 const activateAccount = httpsCallable(getFunctions(app, 'europe-west1'), 'activateAttachmentKenyaAccount')
 
-export default function normalizePhoneNumber(value) {
+function normalizePhoneNumber(value) {
   const input = String(value || '').trim()
   if (!input) return null
 
@@ -35,7 +35,7 @@ export default function normalizePhoneNumber(value) {
   return '+' + digits
 }
 
-function App() {
+export default function App() {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [hasAccess, setHasAccess] = useState(false)
