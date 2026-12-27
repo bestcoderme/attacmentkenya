@@ -174,3 +174,52 @@ footer{padding:22px max(24px,calc((100vw - 1160px)/2));min-height:76px}
  .hero h1{font-size:36px}
  .hero-auth .registration-panel{padding:16px 13px}
 }
+
+
+/* Fix auth panel flex sizing: keep the helper note below the card */
+.hero-auth{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:flex-start;
+  width:100%;
+  min-width:0;
+  gap:12px;
+}
+.hero-auth .hero-actions{
+  display:block;
+  width:100%;
+  min-width:0;
+  flex:0 0 auto;
+  margin:0;
+}
+.hero-auth .registration-panel{
+  display:grid;
+  width:100%;
+  max-width:440px;
+  min-width:0;
+  margin:0;
+}
+.hero-auth>small{
+  display:block;
+  width:100%;
+  max-width:440px;
+  margin:0;
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+.hero-auth .success,.hero-auth .error{
+  width:100%;
+  max-width:440px;
+  margin:0;
+  overflow-wrap:anywhere;
+}
+@media(max-width:960px){
+  .hero-auth{align-items:flex-start}
+  .hero-auth .hero-actions,.hero-auth .registration-panel{width:100%}
+}
+@media(max-width:600px){
+  .hero-auth{width:100%;gap:10px}
+  .hero-auth .registration-panel{max-width:none;padding:19px 17px}
+  .hero-auth>small{font-size:10px;line-height:1.6}
+}
