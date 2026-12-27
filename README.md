@@ -4,50 +4,88 @@ A multi-organization student attachment platform connecting students, higher edu
 
 ## Technology
 
-- React + Vite
+- React + Vite (web application)
 - Firebase Authentication (identity provider)
-- Supabase PostgreSQL, Storage and Row Level Security
-- GitHub for source control
+- Firebase Cloud Functions (trusted registration and custom claims)
+- Supabase PostgreSQL and Row Level Security (application database)
+- GitHub Actions (automated build checks)
 
-## Local setup
+## Run locally on Windows
 
-1. Install Node.js (LTS).
-2. Clone this repository.
-3. Run `npm install`.
-4. Copy `.env.example` to `.env.local`.
-5. Run `npm run dev`.
+1. Install Node.js 22 LTS and Git.
+2. Open VS Code.
+3. Open Terminal → New Terminal.
+4. Run:
 
-## Authentication architecture
+```powershell
+git clone https://github.com/bestcoderme/attacmentkenya.git
+cd attacmentkenya
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
 
-Firebase Authentication owns sign-in and user identity. Supabase receives the Firebase ID token through the `accessToken` callback and applies PostgreSQL RLS. Do not use Supabase password sign-in in this client.
+5. Open the local URL printed by Vite (normally http://localhost:5173).
 
-This project currently reuses the existing Enemind Firebase project:
+Edit files in VS Code and save; Vite refreshes the browser. To get later GitHub changes:
 
-- Firebase Project ID: `enemind-992f5`
-- Firebase Web App ID: `1:162492632632:web:437509a0b9074c48cfa0cd`
+```powershell
+git pull origin main
+npm install
+```
 
-**Shared-project consideration:** Enemind and Attachment Kenya will share the same Firebase Authentication user directory. A person using both apps may have the same Firebase identity in both. Their Supabase data remains in the Attachment Kenya database, but account administration, sign-in providers, authorized domains and Firebase user records are shared. Keep this arrangement only while that trade-off is acceptable.
+To send your local changes to GitHub:
 
-Supabase project URL: https://cmkrpouruqkugxguewdf.supabase.co
+```powershell
+git add .
+git commit -m "Describe your changes"
+git push origin main
+```
+
+Never commit `.env.local`, service-account JSON, Firebase Admin credentials, or Supabase secret/service-role keys.
+
+## Environment configuration
+
+Copy `.env.example` to `.env.local`. The browser app needs the Firebase web configuration and Supabase publishable key shown in the example. These are client configuration values, not administrator secrets.
+
+## Authentication and access design
+
+Attachment Kenya uses the existing Firebase project `enemind-992f5` for identity and Supabase project `cmkrpouruqkugxguewdf` for application data.
+
+The Firebase Authentication directory is shared with Enemind. Signing in with Firebase does **not** by itself grant Attachment Kenya access. A person must explicitly complete the Attachment Kenya registration flow. The trusted callable Cloud Function `activateAttachmentKenyaAccount` then assigns the custom claims needed for Supabase third-party authentication, including `role: "authenticated"` and `attachment_kenya_access: true`.
+
+Do not add a blanket Firebase Auth user-created trigger or grant claims to all users in this shared Firebase project. The registration function must only be called from the Attachment Kenya registration journey. Custom claims are merged with existing claims to avoid removing claims used by other applications.
 
 ### Supabase third-party authentication setup
 
 In Supabase Dashboard → Authentication → Sign In / Providers → Third-Party Auth, add Firebase and set the Firebase Project ID to `enemind-992f5`.
 
-Firebase ID tokens must contain the custom claim `role: "authenticated"` for Supabase's authenticated database role. Assign this securely using Firebase Admin SDK / Cloud Functions; never attempt to grant this role from browser code.
+Supabase RLS checks the Firebase UID with `auth.jwt()->>'sub'` and Attachment Kenya eligibility with `auth.jwt()->>'attachment_kenya_access'`. Firebase UIDs are text, not UUIDs.
 
-For existing Firebase users, an administrator must assign this claim with the Firebase Admin SDK. For new users, configure a trusted sign-in/create function and refresh the ID token after the claim has been assigned.
+## Deploy Firebase Functions
 
-RLS policies use the Firebase UID claim (`auth.jwt()->>'sub'`). Firebase UIDs are text, not UUIDs.
+After installing Firebase CLI and signing in to an account with access to the `enemind-992f5` project:
 
-## Important security notes
+```powershell
+npm install -g firebase-tools
+firebase login
+firebase use enemind-992f5
+cd functions
+npm install
+cd ..
+firebase deploy --only functions
+```
 
-- Never commit `.env.local`, Firebase service-account JSON, Supabase secret keys or service-role keys.
-- The browser may use Firebase web config and the Supabase publishable key.
-- Keep student records private and enforce institution-level authorization on every relevant table and API.
-- Institution verification is required before a student is treated as an officially enrolled student.
-- An employer's offer and an institution's placement approval are separate decisions.
+The first deployment may ask you to enable required Google Cloud APIs and configure billing for Cloud Functions. Do not upload service-account keys to GitHub.
 
-## Initial database foundation
+## GitHub Actions
 
-The first migration establishes organizations, organization users, branches, institutions, faculties, departments, programmes, permanent student accounts, institution memberships, institution-link requests, verification logs and audit logs. Supabase-managed schemas are retained.
+Every push to `main` and every pull request runs:
+- A production Vite build.
+- A JavaScript syntax check for Firebase Cloud Functions.
+
+These checks do not deploy the application or Firebase Functions.
+
+## Current database foundation
+
+The first Supabase migration establishes organizations, organization users, branches, institutions, faculties, departments, programmes, permanent student accounts, institution memberships, institution-link requests, verification logs and audit logs. Institution verification remains separate from platform account registration.
