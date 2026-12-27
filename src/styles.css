@@ -71,3 +71,106 @@
  .hero-auth .registration-panel{padding:18px}
  .hero-auth .auth-title{font-size:22px}
 }
+
+
+/* Refined Attachment Kenya landing page — desktop and mobile */
+:root{--navy:#102b43;--green:#14765f;--ink:#1c3446;--muted:#647789;--paper:#f4f7f8}
+body{background:#f4f7f8;color:var(--ink)}
+#root{min-height:100vh}
+main{min-height:100vh;overflow:clip}
+.nav{height:82px;max-width:none;padding:0 max(24px,calc((100vw - 1220px)/2));background:rgba(255,255,255,.97);box-shadow:0 1px 0 rgba(16,43,67,.06);position:relative;z-index:5}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}
+.brand-logo{width:64px;height:64px;max-width:64px;object-fit:contain;display:block;flex:0 0 64px}
+.brand-divider{height:38px;width:1px;background:#dce5e8;flex:0 0 1px}
+.brand-product{line-height:1.2;white-space:nowrap}
+.brand-product b{color:#14765f}
+.nav-right{white-space:nowrap;font-size:11px}
+.hero{min-height:650px;padding:70px max(24px,calc((100vw - 1160px)/2));grid-template-columns:minmax(0,1fr) minmax(370px,440px);gap:clamp(38px,6vw,90px);background:radial-gradient(ellipse at 12% 5%,#e7f0f1 0,transparent 48%),linear-gradient(120deg,#f7f9fa 0%,#f0f6f3 100%)}
+.hero-copy{max-width:650px}
+.hero .eyebrow,.eyebrow{font-size:10px;letter-spacing:1.65px}
+.hero h1{font-size:clamp(44px,5vw,68px);line-height:1.08;letter-spacing:-2.8px;margin:22px 0}
+.hero-copy>p{font-size:15px;line-height:1.85;color:#617587;max-width:570px}
+.hero-benefits{gap:18px;margin-top:34px}
+.hero-benefits>div{gap:14px}
+.benefit-icon{width:42px;height:42px;border-radius:12px;background:#e1f0e9}
+.hero-benefits b{font-size:13px}
+.hero-benefits small{font-size:11px}
+.hero-auth{width:100%;justify-content:flex-end}
+.hero-auth .registration-panel{max-width:440px;padding:28px;border-radius:14px;border:1px solid #e3ebea;box-shadow:0 24px 70px rgba(16,43,67,.11)}
+.auth-panel{gap:13px}
+.auth-title{font-size:27px;letter-spacing:-.8px}
+.google-button{min-height:46px;border-radius:6px;font-size:14px}
+.auth-divider{margin:7px 0}
+.auth-tabs{margin:1px 0 3px}
+.registration-panel label{font-size:12px}
+.registration-panel input:not([type=checkbox]){height:46px;border-radius:7px;font-size:13px;background:#fff}
+.password-field .password-toggle{height:36px;width:36px}
+.form-submit{min-height:48px;border-radius:7px;font-size:13px}
+.forgot-password{font-size:11px}
+.hero-auth>small{font-size:10px;line-height:1.65;color:#718391}
+.hero-auth .success,.hero-auth .error{max-width:440px}
+.pillars{padding:82px max(24px,calc((100vw - 1160px)/2));background:#fff}
+.section-heading{margin-bottom:42px}
+.section-heading h2{font-size:34px;letter-spacing:-1.1px}
+.section-heading p{font-size:13px}
+.pillar-grid{gap:18px}
+.pillar{padding:26px 23px;border-radius:11px;min-height:190px}
+.pillar-icon{width:46px;height:46px;border-radius:11px}
+.pillar h3{font-size:14px}
+.pillar p{font-size:11px;line-height:1.8}
+footer{padding:22px max(24px,calc((100vw - 1160px)/2));min-height:76px}
+
+/* Tablet */
+@media(max-width:960px){
+ .hero{min-height:0;grid-template-columns:minmax(0,1fr);gap:38px;padding:58px 7% 64px}
+ .hero-copy{max-width:760px}
+ .hero-auth{justify-content:flex-start}
+ .hero-auth .registration-panel{max-width:560px}
+ .hero-benefits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+ .hero-benefits>div{align-items:flex-start}
+ .hero-benefits small{line-height:1.5}
+ .pillar-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pillars{padding:68px 7%}
+}
+/* Phones */
+@media(max-width:600px){
+ .nav{height:70px;padding:0 16px}
+ .brand{gap:8px}
+ .brand-logo{width:48px;height:48px;flex-basis:48px}
+ .brand-divider{height:31px}
+ .brand-product{font-size:9px;letter-spacing:.65px}
+ .brand-product small{font-size:8px}
+ .nav-right{font-size:9px;gap:7px}
+ .status-dot{width:7px;height:7px}
+ .hero{padding:38px 18px 44px;gap:27px}
+ .hero .eyebrow{font-size:9px;letter-spacing:1.25px}
+ .hero h1{font-size:clamp(37px,10vw,45px);line-height:1.1;letter-spacing:-1.8px;margin:17px 0}
+ .hero-copy>p{font-size:13px;line-height:1.75}
+ .hero-benefits{grid-template-columns:1fr;gap:13px;margin-top:24px}
+ .hero-benefits>div{align-items:center}
+ .hero-benefits b{font-size:12px}
+ .hero-benefits small{font-size:10px}
+ .hero-auth .registration-panel{padding:19px 17px;border-radius:12px}
+ .auth-title{font-size:23px}
+ .registration-panel label{font-size:11px}
+ .registration-panel input:not([type=checkbox]){height:45px;font-size:16px}
+ .google-button{min-height:46px}
+ .form-submit{min-height:47px}
+ .pillars{padding:55px 18px}
+ .section-heading{margin-bottom:28px}
+ .section-heading h2{font-size:26px;line-height:1.2}
+ .section-heading p{font-size:12px}
+ .pillar-grid{grid-template-columns:1fr;gap:12px}
+ .pillar{min-height:0;padding:20px}
+ .pillar h3{margin:13px 0 6px}
+ footer{padding:18px;align-items:flex-start;flex-direction:column;gap:7px;font-size:10px}
+}
+@media(max-width:360px){
+ .nav{padding:0 11px}
+ .brand-logo{width:42px;height:42px;flex-basis:42px}
+ .brand-product{font-size:8px}
+ .nav-right{font-size:8px}
+ .hero{padding-left:15px;padding-right:15px}
+ .hero h1{font-size:36px}
+ .hero-auth .registration-panel{padding:16px 13px}
+}
