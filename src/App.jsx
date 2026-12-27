@@ -183,7 +183,7 @@ export default function App() {
   return (
     <main>
       <nav className="nav">
-        <a className="brand" href="#" aria-label="Attachment Kenya by Enemind"><img className="brand-logo" src="/enemind-logo.webp" alt="Enemind" /><span className="brand-divider" /><span className="brand-product">ATTACHMENT <b>KENYA</b><small>by Enemind</small></span></a>
+        <a className="brand" href="#" aria-label="Attachment Kenya by Enemind"><img className="brand-logo" src="/enemind-logo.webp?v=2" alt="Enemind" onError={(event) => { event.currentTarget.style.display = "none" }} /><span className="brand-divider" /><span className="brand-product">ATTACHMENT <b>KENYA</b><small>by Enemind</small></span></a>
         <div className="nav-right"><span className="status-dot" />{connection}</div>
       </nav>
       <section className="hero">
