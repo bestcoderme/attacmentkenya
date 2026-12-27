@@ -191,7 +191,11 @@ export default function App() {
           <span className="eyebrow">THE NATIONAL STUDENT ATTACHMENT PLATFORM</span>
           <h1>Turn your studies into <em>real-world experience.</em></h1>
           <p>One trusted platform connecting students, universities, employers and insurance providers — from the first application to the final assessment.</p>
-
+          <div className="hero-benefits">
+            <div><span className="benefit-icon"><GraduationCap size={18} /></span><span><b>Find opportunities</b><small>Discover relevant placements</small></span></div>
+            <div><span className="benefit-icon"><BriefcaseBusiness size={18} /></span><span><b>Manage your attachment</b><small>Applications, logbook and reports</small></span></div>
+            <div><span className="benefit-icon"><ShieldCheck size={18} /></span><span><b>Verified progress</b><small>Stay connected to your institution</small></span></div>
+          </div>
         </div>
         <div className="hero-auth">
           <div className="hero-actions">
