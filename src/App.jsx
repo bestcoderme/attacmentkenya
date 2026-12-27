@@ -53,6 +53,10 @@ export default function App() {
   const [institutionId, setInstitutionId] = useState('')
   const [admissionNumber, setAdmissionNumber] = useState('')
   const [facultyName, setFacultyName] = useState('')
+  const [facultyId, setFacultyId] = useState('')
+  const [academicFaculties, setAcademicFaculties] = useState([])
+  const [academicProgrammes, setAcademicProgrammes] = useState([])
+  const [programmeLevel, setProgrammeLevel] = useState('')
   const [departmentName, setDepartmentName] = useState('')
   const [programmeName, setProgrammeName] = useState('')
   const [yearOfStudy, setYearOfStudy] = useState('')
@@ -68,21 +72,38 @@ export default function App() {
   const [message, setMessage] = useState('')
 
   async function loadInstitutionData(accountId) {
-    const [{ data: directory, error: directoryError }, { data: requests, error: requestsError }] = await Promise.all([
-      supabase.from('organizations')
-        .select('id, legal_name, display_name, verification_status, institutions(institution_code, institution_type)')
-        .eq('organization_type', 'institution')
-        .order('display_name'),
+    const { data: directory, error: directoryError } = await supabase.from('organizations')
+      .select('id, legal_name, display_name, verification_status, institutions(institution_code, institution_type)')
+      .eq('organization_type', 'institution')
+      .eq('legal_name', 'Chuka University')
+      .order('display_name')
+    if (directoryError) throw directoryError
+    const chuka = directory?.[0]
+    if (!chuka) throw new Error('Chuka University Main Campus is not configured yet.')
+    const [{ data: requests, error: requestsError }, { data: faculties, error: facultiesError }, { data: programmes, error: programmesError }] = await Promise.all([
       supabase.from('institution_link_requests')
         .select('id, institution_id, admission_number, submitted_details, status, created_at')
         .eq('student_id', accountId)
         .order('created_at', { ascending: false }),
+      supabase.from('institution_faculties')
+        .select('id, name, code')
+        .eq('institution_id', chuka.id)
+        .order('name'),
+      supabase.from('academic_programmes')
+        .select('id, faculty_id, programme_name, award_level')
+        .eq('institution_id', chuka.id)
+        .eq('campus', 'Main Campus')
+        .eq('is_active', true)
+        .order('programme_name'),
     ])
-    if (directoryError) throw directoryError
     if (requestsError) throw requestsError
-    setInstitutions(directory || [])
+    if (facultiesError) throw facultiesError
+    if (programmesError) throw programmesError
+    setInstitutions([chuka])
+    setInstitutionId(chuka.id)
     setLinkRequests(requests || [])
-    if (!institutionId && directory?.length) setInstitutionId(directory[0].id)
+    setAcademicFaculties(faculties || [])
+    setAcademicProgrammes(programmes || [])
   }
 
   async function loadStaffWorkspace(uid) {
@@ -484,12 +505,31 @@ export default function App() {
                     </select>
                     <label htmlFor="admission-number">Admission / registration number</label>
                     <input id="admission-number" value={admissionNumber} onChange={(event) => setAdmissionNumber(event.target.value)} placeholder="e.g. CU/XXXX/XX" />
+                    <div className="campus-fixed-note"><b>Institution:</b> Chuka University · Main Campus</div>
                     <label htmlFor="faculty-name">Faculty / School</label>
-                    <input id="faculty-name" value={facultyName} onChange={(event) => setFacultyName(event.target.value)} placeholder="Enter your faculty or school" />
+                    <select id="faculty-name" value={facultyId} onChange={(event) => {
+                      const selected = academicFaculties.find((faculty) => faculty.id === event.target.value)
+                      setFacultyId(event.target.value)
+                      setFacultyName(selected?.name || '')
+                      setDepartmentName('')
+                      setProgrammeName('')
+                      setProgrammeLevel('')
+                    }}>
+                      <option value="">Select your faculty / school</option>
+                      {academicFaculties.map((faculty) => <option key={faculty.id} value={faculty.id}>{faculty.name}</option>)}
+                    </select>
                     <label htmlFor="department-name">Department</label>
                     <input id="department-name" value={departmentName} onChange={(event) => setDepartmentName(event.target.value)} placeholder="Enter your department" />
+                    <label htmlFor="programme-level">Award level</label>
+                    <select id="programme-level" value={programmeLevel} onChange={(event) => { setProgrammeLevel(event.target.value); setProgrammeName('') }} disabled={!facultyId}>
+                      <option value="">Select award level</option>
+                      {[...new Set(academicProgrammes.filter((item) => item.faculty_id === facultyId).map((item) => item.award_level))].sort().map((level) => <option key={level} value={level}>{level}</option>)}
+                    </select>
                     <label htmlFor="programme-name">Course / programme</label>
-                    <input id="programme-name" value={programmeName} onChange={(event) => setProgrammeName(event.target.value)} placeholder="e.g. Bachelor of Science in ..." />
+                    <select id="programme-name" value={programmeName} onChange={(event) => setProgrammeName(event.target.value)} disabled={!facultyId || !programmeLevel}>
+                      <option value="">Select your course / programme</option>
+                      {academicProgrammes.filter((item) => item.faculty_id === facultyId && item.award_level === programmeLevel).map((item) => <option key={item.id} value={item.programme_name}>{item.programme_name}</option>)}
+                    </select>
                     <div className="academic-fields">
                       <div><label htmlFor="year-study">Year of study</label><select id="year-study" value={yearOfStudy} onChange={(event) => setYearOfStudy(event.target.value)}><option value="">Select year</option>{[1,2,3,4,5,6,7].map((year) => <option key={year} value={year}>Year {year}</option>)}</select></div>
                       <div><label htmlFor="semester">Semester</label><input id="semester" value={semester} onChange={(event) => setSemester(event.target.value)} placeholder="e.g. Semester 1" /></div>
