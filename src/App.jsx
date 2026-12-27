@@ -29,9 +29,37 @@ export default function App() {
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [studentAccountId, setStudentAccountId] = useState('')
+  const [institutions, setInstitutions] = useState([])
+  const [linkRequests, setLinkRequests] = useState([])
+  const [institutionId, setInstitutionId] = useState('')
+  const [admissionNumber, setAdmissionNumber] = useState('')
+  const [facultyName, setFacultyName] = useState('')
+  const [departmentName, setDepartmentName] = useState('')
+  const [programmeName, setProgrammeName] = useState('')
+  const [yearOfStudy, setYearOfStudy] = useState('')
+  const [semester, setSemester] = useState('')
   const [connection, setConnection] = useState('Checking connection…')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+
+  async function loadInstitutionData(accountId) {
+    const [{ data: directory, error: directoryError }, { data: requests, error: requestsError }] = await Promise.all([
+      supabase.from('organizations')
+        .select('id, legal_name, display_name, verification_status, institutions(institution_code, institution_type)')
+        .eq('organization_type', 'institution')
+        .order('display_name'),
+      supabase.from('institution_link_requests')
+        .select('id, institution_id, admission_number, submitted_details, status, created_at')
+        .eq('student_id', accountId)
+        .order('created_at', { ascending: false }),
+    ])
+    if (directoryError) throw directoryError
+    if (requestsError) throw requestsError
+    setInstitutions(directory || [])
+    setLinkRequests(requests || [])
+    if (!institutionId && directory?.length) setInstitutionId(directory[0].id)
+  }
 
   useEffect(() => onAuthStateChanged(auth, async (nextUser) => {
     setUser(nextUser)
@@ -46,11 +74,14 @@ export default function App() {
         const allowed = token.claims.attachment_kenya_access === true
         setHasAccess(allowed)
         if (allowed) {
-          const { data } = await supabase.from('student_accounts')
-            .select('full_name, phone').eq('firebase_uid', nextUser.uid).maybeSingle()
+          const { data, error: accountError } = await supabase.from('student_accounts')
+            .select('id, full_name, phone').eq('firebase_uid', nextUser.uid).maybeSingle()
+          if (accountError) throw accountError
           if (data) {
+            setStudentAccountId(data.id)
             setFullName(data.full_name || nextUser.displayName || '')
             setPhone(data.phone || '')
+            await loadInstitutionData(data.id)
           }
         }
       } catch {
@@ -141,6 +172,43 @@ export default function App() {
     }
   }
 
+  async function submitInstitutionLinkRequest() {
+    setError('')
+    setMessage('')
+    if (!studentAccountId) {
+      setError('Your student account is still loading. Please refresh and try again.')
+      return
+    }
+    if (!institutionId || !admissionNumber.trim() || !facultyName.trim() || !departmentName.trim() || !programmeName.trim() || !yearOfStudy || !semester.trim()) {
+      setError('Complete all institution and academic details before submitting.')
+      return
+    }
+    setSaving(true)
+    try {
+      const { error: requestError } = await supabase.from('institution_link_requests').insert({
+        student_id: studentAccountId,
+        institution_id: institutionId,
+        admission_number: admissionNumber.trim(),
+        verification_method: 'admin_review',
+        submitted_details: {
+          faculty: facultyName.trim(),
+          department: departmentName.trim(),
+          programme: programmeName.trim(),
+          year_of_study: Number(yearOfStudy),
+          semester: semester.trim(),
+        },
+      })
+      if (requestError) throw requestError
+      await loadInstitutionData(studentAccountId)
+      setMessage('Your institution-link request has been submitted. Chuka University must verify your details before your membership becomes active.')
+      setAdmissionNumber('')
+    } catch (err) {
+      setError(err.message || 'Could not submit your institution-link request.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function saveStudentAccount() {
     if (!user) return
     if (fullName.trim().length < 2) {
@@ -163,14 +231,16 @@ export default function App() {
         await activateAccount({ fullName: fullName.trim(), acceptedTerms })
         await user.getIdToken(true)
       }
-      const { error: saveError } = await supabase.from('student_accounts').upsert({
+      const { data: savedAccount, error: saveError } = await supabase.from('student_accounts').upsert({
         firebase_uid: user.uid,
         email: user.email,
         full_name: fullName.trim(),
         phone: phone.trim(),
         profile_photo_url: user.photoURL,
-      }, { onConflict: 'firebase_uid' })
+      }, { onConflict: 'firebase_uid' }).select('id').single()
       if (saveError) throw saveError
+      setStudentAccountId(savedAccount.id)
+      await loadInstitutionData(savedAccount.id)
       setHasAccess(true)
       setMessage(hasAccess ? 'Your student account details have been updated.' : 'Your Attachment Kenya account is registered. Next, link your institution.')
     } catch (err) {
@@ -261,7 +331,37 @@ export default function App() {
                 <button className="primary form-submit" onClick={saveStudentAccount} disabled={saving || fullName.trim().length < 2 || !phone.trim() || (!hasAccess && !acceptedTerms)}>
                   {saving ? 'Saving your account…' : hasAccess ? 'Save profile details' : 'Create student account'} <ArrowRight size={17} />
                 </button>
-                {hasAccess && <div className="account-next-step"><CheckCircle2 size={16} /><span>Account active. Institution linking is the next step.</span></div>}
+                {hasAccess && (
+                  <div className="institution-link-panel">
+                    <div className="institution-section-title">
+                      <span className="eyebrow">STEP 2 · INSTITUTION LINKING</span>
+                      <h3>Connect your university</h3>
+                      <p>Enter the academic details your institution will use to verify your student status.</p>
+                    </div>
+                    <label htmlFor="institution-select">Institution</label>
+                    <select id="institution-select" value={institutionId} onChange={(event) => setInstitutionId(event.target.value)}>
+                      <option value="">Select your institution</option>
+                      {institutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.display_name || institution.legal_name}</option>)}
+                    </select>
+                    <label htmlFor="admission-number">Admission / registration number</label>
+                    <input id="admission-number" value={admissionNumber} onChange={(event) => setAdmissionNumber(event.target.value)} placeholder="e.g. CU/XXXX/XX" />
+                    <label htmlFor="faculty-name">Faculty / School</label>
+                    <input id="faculty-name" value={facultyName} onChange={(event) => setFacultyName(event.target.value)} placeholder="Enter your faculty or school" />
+                    <label htmlFor="department-name">Department</label>
+                    <input id="department-name" value={departmentName} onChange={(event) => setDepartmentName(event.target.value)} placeholder="Enter your department" />
+                    <label htmlFor="programme-name">Course / programme</label>
+                    <input id="programme-name" value={programmeName} onChange={(event) => setProgrammeName(event.target.value)} placeholder="e.g. Bachelor of Science in ..." />
+                    <div className="academic-fields">
+                      <div><label htmlFor="year-study">Year of study</label><select id="year-study" value={yearOfStudy} onChange={(event) => setYearOfStudy(event.target.value)}><option value="">Select year</option>{[1,2,3,4,5,6,7].map((year) => <option key={year} value={year}>Year {year}</option>)}</select></div>
+                      <div><label htmlFor="semester">Semester</label><input id="semester" value={semester} onChange={(event) => setSemester(event.target.value)} placeholder="e.g. Semester 1" /></div>
+                    </div>
+                    <button className="primary form-submit" onClick={submitInstitutionLinkRequest} disabled={saving || !institutionId || !admissionNumber.trim() || !facultyName.trim() || !departmentName.trim() || !programmeName.trim() || !yearOfStudy || !semester.trim()}>
+                      {saving ? 'Submitting request…' : 'Submit for institution verification'} <ArrowRight size={17} />
+                    </button>
+                    <p className="institution-disclaimer">Your details remain pending until the institution reviews and confirms them. Selecting an institution does not verify your enrollment.</p>
+                    {linkRequests.length > 0 && <div className="link-request-list"><strong>Your institution requests</strong>{linkRequests.map((request) => <div className="link-request-item" key={request.id}><span><b>{institutions.find((item) => item.id === request.institution_id)?.display_name || 'Institution'}</b><small>{request.admission_number} · {new Date(request.created_at).toLocaleDateString()}</small></span><span className={`request-status status-${request.status}`}>{request.status}</span></div>)}</div>}
+                  </div>
+                )}
                 <button className="text-button" onClick={() => signOut(auth)}>Sign out</button>
               </div>
             )}
