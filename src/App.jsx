@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
+import { onAuthStateChanged, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth'
 import { getFunctions, httpsCallable } from 'firebase/functions'
 import { ArrowRight, BriefcaseBusiness, GraduationCap, ShieldCheck, Users, UserRound, Phone, CheckCircle2 } from 'lucide-react'
 import { app, auth, googleProvider } from './lib/firebase'
@@ -20,6 +20,9 @@ export default function App() {
   const [hasAccess, setHasAccess] = useState(false)
   const [checkingAccess, setCheckingAccess] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [authMode, setAuthMode] = useState('register')
+  const [authEmail, setAuthEmail] = useState('')
+  const [authPassword, setAuthPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [acceptedTerms, setAcceptedTerms] = useState(false)
@@ -75,6 +78,62 @@ export default function App() {
     }
   }
 
+
+  async function submitEmailPassword() {
+    setError('')
+    setMessage('')
+    if (!authEmail.trim() || authPassword.length < 8) {
+      setError('Enter a valid email and a password with at least 8 characters.')
+      return
+    }
+    setSaving(true)
+    try {
+      if (authMode === 'register') {
+        const credential = await createUserWithEmailAndPassword(auth, authEmail.trim(), authPassword)
+        await sendEmailVerification(credential.user)
+        setMessage('Account created. Check your inbox and verify your email before completing your student profile.')
+      } else {
+        await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword)
+      }
+    } catch (err) {
+      const messages = {
+        'auth/email-already-in-use': 'An account already exists with this email. Sign in instead.',
+        'auth/invalid-credential': 'Email or password is incorrect.',
+        'auth/weak-password': 'Choose a stronger password with at least 8 characters.',
+        'auth/invalid-email': 'Enter a valid email address.',
+        'auth/too-many-requests': 'Too many attempts. Please wait and try again.',
+      }
+      setError(messages[err.code] || err.message || 'Authentication could not be completed.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function resendVerification() {
+    if (!user) return
+    try {
+      await sendEmailVerification(user)
+      setMessage('A new verification email has been sent.')
+      setError('')
+    } catch (err) {
+      setError(err.message || 'Could not send verification email.')
+    }
+  }
+
+  async function resetPassword() {
+    if (!authEmail.trim()) {
+      setError('Enter your email address first.')
+      return
+    }
+    try {
+      await sendPasswordResetEmail(auth, authEmail.trim())
+      setMessage('Password reset instructions have been sent to your email.')
+      setError('')
+    } catch (err) {
+      setError(err.message || 'Could not send password reset email.')
+    }
+  }
+
   async function saveStudentAccount() {
     if (!user) return
     if (fullName.trim().length < 2) {
@@ -89,6 +148,10 @@ export default function App() {
     setMessage('')
     setSaving(true)
     try {
+      const usesPassword = user.providerData.some((provider) => provider.providerId === 'password')
+      if (usesPassword && !user.emailVerified) {
+        throw new Error('Please verify your email address first. Open the verification link we sent to your inbox, then sign in again.')
+      }
       if (!hasAccess) {
         await activateAccount({ fullName: fullName.trim(), acceptedTerms })
         await user.getIdToken(true)
@@ -122,7 +185,27 @@ export default function App() {
           <h1>Turn your studies into <em>real-world experience.</em></h1>
           <p>One trusted platform connecting students, universities, employers and insurance providers — from the first application to the final assessment.</p>
           <div className="hero-actions">
-            {!loading && !user && <button className="primary" onClick={signIn}>Continue with Google <ArrowRight size={18} /></button>}
+
+            {!loading && !user && (
+              <div className="registration-panel auth-panel">
+                <span className="eyebrow">GET STARTED</span>
+                <h2 className="auth-title">{authMode === 'register' ? 'Create your account' : 'Welcome back'}</h2>
+                <button className="google-button" onClick={signIn}><span className="google-g">G</span> Continue with Google</button>
+                <div className="auth-divider"><span>OR USE EMAIL</span></div>
+                <div className="auth-tabs">
+                  <button className={authMode === 'register' ? 'active' : ''} onClick={() => { setAuthMode('register'); setError(''); setMessage('') }}>Create account</button>
+                  <button className={authMode === 'login' ? 'active' : ''} onClick={() => { setAuthMode('login'); setError(''); setMessage('') }}>Sign in</button>
+                </div>
+                <label htmlFor="auth-email">Email address</label>
+                <input id="auth-email" type="email" autoComplete="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="you@example.com" />
+                <label htmlFor="auth-password">Password</label>
+                <input id="auth-password" type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="At least 8 characters" />
+                <button className="primary form-submit" onClick={submitEmailPassword} disabled={saving || !authEmail.trim() || authPassword.length < 8}>
+                  {saving ? 'Please wait…' : authMode === 'register' ? 'Create account with email' : 'Sign in with email'} <ArrowRight size={17} />
+                </button>
+                {authMode === 'login' && <button className="text-button" onClick={resetPassword}>Forgot password?</button>}
+              </div>
+            )}
             {user && checkingAccess && <span className="signed-in">Checking your secure account…</span>}
             {user && !checkingAccess && (
               <div className="registration-panel">
