@@ -68,36 +68,39 @@ export default function App() {
   }
 
   async function loadStaffWorkspace(uid) {
-    const { data: access, error: accessError } = await supabase
-      .from('institution_staff_access')
-      .select('id, institution_id, staff_name, staff_email, staff_role, organizations:institution_id(id, display_name, legal_name)')
-      .eq('firebase_uid', uid)
-      .eq('is_active', true)
-    if (accessError) throw accessError
-    setStaffAccess(access || [])
-    if (!access?.length) return
-    const chosen = access[0]
-    setStaffInstitution(chosen)
-    const { data: requests, error: requestsError } = await supabase
-      .from('institution_link_requests')
-      .select('id, student_id, institution_id, admission_number, submitted_details, status, created_at, reviewed_at, review_note')
-      .eq('institution_id', chosen.institution_id)
-      .order('created_at', { ascending: false })
-    if (requestsError) throw requestsError
-    const studentIds = [...new Set((requests || []).map((item) => item.student_id))]
-    let accounts = []
-    if (studentIds.length) {
-      const { data, error: accountError } = await supabase
-        .from('student_accounts')
-        .select('id, full_name, email, phone')
-        .in('id', studentIds)
-      if (accountError) throw accountError
-      accounts = data || []
+    setStaffLoading(true)
+    try {
+      const { data: access, error: accessError } = await supabase
+        .from('institution_staff_access')
+        .select('id, institution_id, staff_name, staff_email, staff_role')
+        .eq('firebase_uid', uid)
+        .eq('is_active', true)
+      if (accessError) throw accessError
+      setStaffAccess(access || [])
+      if (!access?.length) {
+        setStaffInstitution(null)
+        setStaffRequests([])
+        return
+      }
+      const chosen = access[0]
+      const { data: organization, error: organizationError } = await supabase
+        .from('organizations')
+        .select('id, display_name, legal_name')
+        .eq('id', chosen.institution_id)
+        .single()
+      if (organizationError) throw organizationError
+      setStaffInstitution({ ...chosen, organization })
+      const { data: requests, error: requestsError } = await supabase.rpc('get_institution_verification_queue', {
+        p_institution_id: chosen.institution_id,
+      })
+      if (requestsError) throw requestsError
+      setStaffRequests((requests || []).map((item) => ({
+        ...item,
+        student: { full_name: item.student_full_name, email: item.student_email, phone: item.student_phone },
+      })))
+    } finally {
+      setStaffLoading(false)
     }
-    setStaffRequests((requests || []).map((item) => ({
-      ...item,
-      student: accounts.find((account) => account.id === item.student_id) || null,
-    })))
   }
 
   useEffect(() => onAuthStateChanged(auth, async (nextUser) => {
@@ -329,7 +332,7 @@ export default function App() {
         </nav>
         <section className="staff-content">
           <div className="staff-welcome">
-            <div><span className="eyebrow">INSTITUTION VERIFICATION PORTAL</span><h1>{staffInstitution?.organizations?.display_name || staffInstitution?.organizations?.legal_name || 'Institution workspace'}</h1><p>Review student membership requests and confirm academic details.</p></div>
+            <div><span className="eyebrow">INSTITUTION VERIFICATION PORTAL</span><h1>{staffInstitution?.organization?.display_name || staffInstitution?.organization?.legal_name || 'Institution workspace'}</h1><p>Review student membership requests and confirm academic details.</p></div>
             <button className="text-button" onClick={() => signOut(auth)}>Sign out</button>
           </div>
           <div className="staff-metrics">
