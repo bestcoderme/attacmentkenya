@@ -223,3 +223,24 @@ footer{padding:22px max(24px,calc((100vw - 1160px)/2));min-height:76px}
   .hero-auth .registration-panel{max-width:none;padding:19px 17px}
   .hero-auth>small{font-size:10px;line-height:1.6}
 }
+
+
+/* Student institution-linking form */
+.institution-link-panel{display:grid;gap:10px;margin-top:12px;padding-top:18px;border-top:1px solid #e8eef0;min-width:0}
+.institution-section-title h3{margin:7px 0 5px;font:800 19px Manrope,sans-serif;color:#102d46;letter-spacing:-.4px}
+.institution-section-title p{margin:0 0 7px;font-size:11px;line-height:1.65;color:#718391}
+.institution-link-panel select,.institution-link-panel input{width:100%;min-width:0;height:44px;padding:0 11px;border:1px solid #d9e3e6;border-radius:7px;background:#fff;color:#274256;font:13px 'DM Sans',sans-serif;outline-color:#167b65}
+.academic-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}
+.academic-fields>div{display:grid;gap:8px;min-width:0}
+.institution-disclaimer{margin:0;padding:10px 11px;border-radius:7px;background:#f1f6f4;color:#60796f;font-size:10px;line-height:1.6}
+.link-request-list{display:grid;gap:9px;margin-top:5px}
+.link-request-list>strong{font:700 12px Manrope;color:#18374c}
+.link-request-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;border:1px solid #e6ecee;border-radius:7px;background:#fbfcfc}
+.link-request-item>span:first-child{display:grid;gap:4px;min-width:0}
+.link-request-item b{font-size:11px;color:#29485b}
+.link-request-item small{font-size:10px;color:#7b8b95}
+.request-status{padding:5px 8px;border-radius:20px;background:#fff3d9;color:#946b1e;font-size:9px;font-weight:700;text-transform:capitalize;white-space:nowrap}
+.request-status.status-approved{background:#e8f5ed;color:#18734e}
+.request-status.status-rejected{background:#fcebea;color:#b42318}
+.request-status.status-cancelled{background:#edf1f3;color:#60717d}
+@media(max-width:420px){.academic-fields{grid-template-columns:1fr}.institution-section-title h3{font-size:18px}}
